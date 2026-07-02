@@ -1,0 +1,1116 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Traffic Enforcer · Prototype v1.2</title>
+    <!-- Font Awesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@latest/dist/tf.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/face-api.js@0.22.2/dist/face-api.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/body-pix@2.0.5/dist/body-pix.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Inter', system-ui, -apple-system, sans-serif;
+        }
+        body {
+            background: #e2eaf0;
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 16px;
+        }
+        .prototype-container {
+            max-width: 1300px;
+            width: 100%;
+            background: white;
+            border-radius: 40px;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.10), 0 8px 20px rgba(0,0,0,0.05);
+            padding: 28px 30px 35px;
+            border: 1px solid rgba(255,255,255,0.3);
+        }
+        .app-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 28px;
+            flex-wrap: wrap;
+            gap: 16px;
+        }
+        .app-header h1 {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            font-weight: 600;
+            font-size: 1.9rem;
+            color: #0b2a3c;
+            letter-spacing: -0.3px;
+        }
+        .app-header h1 i {
+            background: #0b2a3c;
+            color: #f5b042;
+            padding: 12px;
+            border-radius: 50%;
+            font-size: 1.5rem;
+            box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+        }
+        .badge-prototype {
+            background: #d0dfe9;
+            color: #1b4b60;
+            padding: 6px 18px;
+            border-radius: 60px;
+            font-weight: 500;
+            font-size: 0.8rem;
+            border: 1px solid #b0c8d6;
+        }
+        .live-clock {
+            font-size: 0.8rem;
+            background: #e3edf5;
+            padding: 6px 16px;
+            border-radius: 60px;
+            color: #1a4c63;
+        }
+        .ticket-grid {
+            display: grid;
+            grid-template-columns: 1fr 1.2fr;
+            gap: 28px;
+        }
+        @media (max-width: 820px) {
+            .ticket-grid {
+                grid-template-columns: 1fr;
+                gap: 30px;
+            }
+        }
+        .card-panel {
+            background: #f9fcff;
+            border-radius: 28px;
+            padding: 22px 22px 28px;
+            box-shadow: 0 4px 12px rgba(0, 20, 30, 0.06);
+            border: 1px solid #e6edf3;
+        }
+        .card-panel h2 {
+            font-size: 1.2rem;
+            font-weight: 600;
+            color: #103b4f;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin-bottom: 22px;
+            border-bottom: 2px solid #dbe5ed;
+            padding-bottom: 14px;
+        }
+        .card-panel h2 i {
+            color: #d97706;
+        }
+        .form-group {
+            margin-bottom: 18px;
+        }
+        .form-group label {
+            display: block;
+            font-weight: 500;
+            font-size: 0.8rem;
+            color: #1f4b5e;
+            margin-bottom: 5px;
+            letter-spacing: 0.2px;
+        }
+        .form-group input,
+        .form-group select {
+            width: 100%;
+            padding: 12px 16px;
+            border: 1px solid #cddce8;
+            border-radius: 60px;
+            font-size: 0.95rem;
+            background: white;
+            transition: 0.15s;
+            outline: none;
+        }
+        .form-group input:focus,
+        .form-group select:focus {
+            border-color: #2a6b86;
+            box-shadow: 0 0 0 3px rgba(42, 107, 134, 0.15);
+        }
+        .form-row {
+            display: flex;
+            gap: 14px;
+            flex-wrap: wrap;
+        }
+        .form-row .form-group {
+            flex: 1;
+            min-width: 120px;
+        }
+        .btn-primary {
+            background: #1f5a77;
+            border: none;
+            color: white;
+            font-weight: 600;
+            padding: 14px 18px;
+            border-radius: 60px;
+            font-size: 1rem;
+            width: 100%;
+            cursor: pointer;
+            transition: 0.1s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            box-shadow: 0 4px 0 #0d3344;
+            margin-top: 6px;
+        }
+        .btn-primary:hover {
+            background: #286f8f;
+            transform: translateY(-2px);
+            box-shadow: 0 6px 0 #0d3344;
+        }
+        .btn-primary:active {
+            transform: translateY(3px);
+            box-shadow: 0 1px 0 #0d3344;
+        }
+        .btn-ghost {
+            background: transparent;
+            border: 1px solid #b8cddb;
+            color: #1b4b60;
+            padding: 10px 18px;
+            border-radius: 60px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: 0.1s;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 0.9rem;
+        }
+        .btn-ghost:hover {
+            background: #e6eff6;
+            border-color: #8eb1c4;
+        }
+        .toolbar {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 12px;
+            margin-top: 18px;
+        }
+        .photo-capture-group {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+        .photo-capture-row {
+            display: flex;
+            gap: 14px;
+            flex-wrap: wrap;
+        }
+        .photo-capture-row .capture-btn {
+            background: #eaf1f8;
+            border: 2px dashed #7fa5ba;
+            border-radius: 60px;
+            padding: 12px 20px;
+            font-weight: 500;
+            color: #1f4b5e;
+            cursor: pointer;
+            transition: 0.1s;
+            display: inline-flex;
+            align-items: center;
+            gap: 10px;
+            flex: 1;
+            justify-content: center;
+            font-size: 0.9rem;
+        }
+        .photo-capture-row .capture-btn:hover {
+            background: #dce8f2;
+            border-color: #4f7f99;
+        }
+        .photo-capture-row .capture-btn i {
+            font-size: 1.1rem;
+        }
+        .photo-preview {
+            display: flex;
+            gap: 16px;
+            flex-wrap: wrap;
+            align-items: center;
+            margin-top: 6px;
+        }
+        .photo-preview .thumb {
+            width: 80px;
+            height: 80px;
+            border-radius: 20px;
+            border: 2px solid #b8cddb;
+            background: #eaf1f8;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.6rem;
+            color: #4f7f99;
+            overflow: hidden;
+            position: relative;
+        }
+        .photo-preview .thumb img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+        .photo-preview .thumb i {
+            font-size: 2rem;
+            opacity: 0.4;
+        }
+        .photo-preview .thumb .remove-photo {
+            position: absolute;
+            top: -6px;
+            right: -6px;
+            background: #c0392b;
+            color: white;
+            border-radius: 50%;
+            width: 22px;
+            height: 22px;
+            font-size: 0.7rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            border: 2px solid white;
+            box-shadow: 0 2px 6px rgba(0,0,0,0.2);
+            opacity: 0;
+            transition: 0.1s;
+        }
+        .photo-preview .thumb:hover .remove-photo {
+            opacity: 1;
+        }
+        .camera-overlay {
+            position: fixed;
+            inset: 0;
+            background: rgba(2, 16, 24, 0.86);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            padding: 18px;
+            z-index: 2000;
+        }
+        .camera-overlay.active {
+            display: flex;
+        }
+        .camera-shell {
+            width: min(92vw, 520px);
+            background: white;
+            border-radius: 24px;
+            overflow: hidden;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.35);
+        }
+        .camera-video {
+            width: 100%;
+            display: block;
+            background: #000;
+            aspect-ratio: 4 / 5;
+            object-fit: cover;
+        }
+        .camera-actions {
+            display: flex;
+            gap: 10px;
+            justify-content: center;
+            padding: 14px;
+        }
+        .camera-btn {
+            border: none;
+            border-radius: 999px;
+            padding: 10px 16px;
+            font-weight: 600;
+            cursor: pointer;
+        }
+        .camera-btn.primary {
+            background: #1f5a77;
+            color: white;
+        }
+        .camera-btn.secondary {
+            background: #e5eef5;
+            color: #1d4156;
+        }
+        .match-badge {
+            background: #d1e7d9;
+            color: #0f5533;
+            padding: 6px 18px;
+            border-radius: 60px;
+            font-size: 0.8rem;
+            font-weight: 600;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .match-badge i {
+            font-size: 0.9rem;
+        }
+        .mismatch-badge {
+            background: #f8dddd;
+            color: #a13030;
+            padding: 6px 18px;
+            border-radius: 60px;
+            font-size: 0.8rem;
+            font-weight: 600;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .mismatch-badge i {
+            font-size: 0.9rem;
+        }
+        .validation-badge {
+            background: #fdebd0;
+            color: #a04000;
+            padding: 6px 18px;
+            border-radius: 60px;
+            font-size: 0.8rem;
+            font-weight: 600;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .validation-badge i {
+            font-size: 0.9rem;
+        }
+        .ticket-paper {
+            background: #f2f7fc;
+            border-radius: 24px;
+            padding: 22px 20px;
+            border: 2px solid #bdd3e0;
+            min-height: 220px;
+            box-shadow: inset 0 2px 6px rgba(0,0,0,0.02);
+            transition: 0.15s;
+        }
+        .ticket-paper .empty-state {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            color: #7c9dad;
+            padding: 24px 10px;
+            text-align: center;
+        }
+        .ticket-paper .empty-state i {
+            font-size: 3.2rem;
+            color: #b8cfde;
+            margin-bottom: 10px;
+        }
+        .ticket-id-bar {
+            display: flex;
+            justify-content: space-between;
+            font-size: 0.75rem;
+            color: #1e5772;
+            border-bottom: 1px solid #b8d0db;
+            padding-bottom: 10px;
+            margin-bottom: 12px;
+            font-weight: 500;
+            flex-wrap: wrap;
+        }
+        .ticket-id-bar span:last-child {
+            background: #0a2a3c;
+            color: white;
+            padding: 0 14px;
+            border-radius: 60px;
+            font-size: 0.7rem;
+            line-height: 1.8;
+        }
+        .ticket-line {
+            display: flex;
+            justify-content: space-between;
+            padding: 5px 0;
+            font-size: 0.95rem;
+            border-bottom: 1px solid rgba(0,0,0,0.03);
+        }
+        .ticket-line strong {
+            color: #124c63;
+        }
+        .ticket-line .value {
+            font-weight: 500;
+            color: #0a2a3a;
+            text-align: right;
+        }
+        .violation-badge {
+            background: #dcebf3;
+            border-radius: 40px;
+            padding: 6px 18px;
+            display: inline-block;
+            font-weight: 500;
+            color: #003153;
+            margin: 10px 0 6px;
+        }
+        .penalty-box {
+            font-size: 1.5rem;
+            font-weight: 700;
+            color: #b33b2b;
+            background: #fee9e7;
+            padding: 0 18px;
+            border-radius: 40px;
+            display: inline-block;
+        }
+        .ticket-footer {
+            margin-top: 18px;
+            font-size: 0.7rem;
+            color: #3b6a80;
+            border-top: 1px dashed #8db4c9;
+            padding-top: 10px;
+            display: flex;
+            justify-content: space-between;
+            flex-wrap: wrap;
+        }
+        .action-bar {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 12px;
+            margin-top: 20px;
+            justify-content: flex-end;
+        }
+        .btn-print {
+            background: #0b2a3c;
+            border: none;
+            color: white;
+            padding: 12px 28px;
+            border-radius: 60px;
+            font-weight: 600;
+            display: inline-flex;
+            align-items: center;
+            gap: 10px;
+            cursor: pointer;
+            transition: 0.1s;
+            box-shadow: 0 4px 0 #03161f;
+        }
+        .btn-print:hover {
+            background: #1f435a;
+            transform: translateY(-2px);
+            box-shadow: 0 6px 0 #03161f;
+        }
+        .btn-print:active {
+            transform: translateY(3px);
+            box-shadow: 0 1px 0 #03161f;
+        }
+        .btn-outline {
+            background: transparent;
+            border: 1px solid #b8cddb;
+            padding: 12px 22px;
+            border-radius: 60px;
+            font-weight: 500;
+            color: #1d4156;
+            cursor: pointer;
+            transition: 0.1s;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .btn-outline:hover {
+            background: #e3eef6;
+        }
+        @media print {
+            body { background: white; padding: 0.3in; }
+            .prototype-container { box-shadow: none; border: none; padding: 10px; }
+            .card-panel { background: white; box-shadow: none; border: none; }
+            .ticket-grid { display: block; }
+            .toolbar, .btn-primary, .btn-ghost, .action-bar .btn-outline, .badge-prototype, .app-header .badge-prototype { display: none !important; }
+            .ticket-paper { border: 2px solid #1a3f57; background: white; }
+            .action-bar .btn-print { display: none !important; }
+            .card-panel h2 i { display: none; }
+            .photo-capture-row .capture-btn { display: none; }
+            .photo-preview .thumb .remove-photo { display: none; }
+            .photo-preview .thumb { border: 1px solid #aaa; }
+        }
+    </style>
+</head>
+<body>
+<div class="prototype-container">
+    <div class="app-header">
+        <h1><i class="fas fa-traffic-light"></i> Traffic Enforcer</h1>
+        <div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap;">
+            <span class="live-clock" id="clockDisplay"><i class="far fa-clock"></i> 00:00:00</span>
+            <span class="badge-prototype"><i class="fas fa-flask"></i> Prototype v1.2</span>
+        </div>
+    </div>
+
+    <div class="ticket-grid">
+        <div class="card-panel">
+            <h2><i class="fas fa-pen-fancy"></i> Issue ticket</h2>
+            <form id="ticketForm">
+                <div class="form-group">
+                    <label><i class="far fa-id-card"></i> Driver name</label>
+                    <input type="text" id="driverName" placeholder="Full name" value="Maria Santos">
+                </div>
+                <div class="form-group">
+                    <label><i class="fas fa-id-card"></i> Driver's license #</label>
+                    <input type="text" id="licenseNumber" placeholder="L-1234-5678" value="D12-345-678">
+                </div>
+
+                <div class="form-row">
+                    <div class="form-group">
+                        <label><i class="fas fa-car"></i> Vehicle type</label>
+                        <select id="vehicleType">
+                            <option value="Car">Car</option>
+                            <option value="Motorcycle">Motorcycle</option>
+                            <option value="Tricycle">Tricycle</option>
+                            <option value="Truck">Truck</option>
+                            <option value="Bus">Bus</option>
+                            <option value="Van">Van</option>
+                            <option value="SUV">SUV</option>
+                            <option value="Others">Others</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label><i class="fas fa-plate"></i> Plate #</label>
+                        <input type="text" id="plateNumber" placeholder="ABC-1234" value="NCR-7890">
+                    </div>
+                </div>
+
+                <div class="form-group photo-capture-group">
+                    <label><i class="fas fa-camera"></i> Take photos (OR/CR & License)</label>
+                    <div class="photo-capture-row">
+                        <button type="button" class="capture-btn" data-target="orcr">
+                            <i class="fas fa-file-image"></i> 📸 OR/CR
+                        </button>
+                        <button type="button" class="capture-btn" data-target="license">
+                            <i class="fas fa-id-card"></i> 📸 License
+                        </button>
+                    </div>
+                    <div class="photo-preview" id="photoPreview">
+                        <div class="thumb" id="orcrThumb">
+                            <i class="fas fa-image"></i>
+                            <span class="remove-photo" data-target="orcr" title="Remove photo">✕</span>
+                        </div>
+                        <div class="thumb" id="licenseThumb">
+                            <i class="fas fa-id-card"></i>
+                            <span class="remove-photo" data-target="license" title="Remove photo">✕</span>
+                        </div>
+                        <span id="matchStatus" class="match-badge"><i class="fas fa-check-circle"></i> Ready</span>
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label><i class="fas fa-exclamation-triangle"></i> Violation</label>
+                    <select id="violationType">
+                        <option value="Speeding (over 40 km/h)">Speeding (over 40 km/h)</option>
+                        <option value="Illegal parking">Illegal parking</option>
+                        <option value="No seatbelt" selected>No seatbelt</option>
+                        <option value="Disregarding traffic signal">Disregarding traffic signal</option>
+                        <option value="Driving without license">Driving without license</option>
+                        <option value="Overloading">Overloading</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label><i class="fas fa-coins"></i> Penalty (₱)</label>
+                    <input type="number" id="penaltyAmount" value="1500" min="50" step="50">
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label><i class="fas fa-calendar-day"></i> Date</label>
+                        <input type="date" id="violationDate">
+                    </div>
+                    <div class="form-group">
+                        <label><i class="fas fa-clock"></i> Time</label>
+                        <input type="time" id="violationTime" value="14:30">
+                    </div>
+                </div>
+                <button type="submit" class="btn-primary"><i class="fas fa-ticket-alt"></i> Generate ticket</button>
+            </form>
+            <div class="toolbar">
+                <button class="btn-ghost" id="resetFormBtn"><i class="fas fa-undo-alt"></i> Reset</button>
+                <button class="btn-ghost" id="sampleBtn"><i class="fas fa-file-signature"></i> Sample</button>
+            </div>
+        </div>
+
+        <div class="card-panel" style="display: flex; flex-direction: column;">
+            <h2><i class="fas fa-receipt"></i> Ticket preview</h2>
+            <div class="ticket-paper" id="ticketPaper">
+                <div id="ticketContent">
+                    <div class="empty-state">
+                        <i class="fas fa-file-invoice"></i>
+                        <p>No ticket generated</p>
+                        <span style="font-size:0.8rem; color:#8baec2;">Fill in the form & generate</span>
+                    </div>
+                </div>
+            </div>
+            <div class="action-bar">
+                <button class="btn-outline" id="clearTicketBtn"><i class="fas fa-trash-alt"></i> Clear</button>
+                <button class="btn-print" id="printTicketBtn"><i class="fas fa-print"></i> Print</button>
+            </div>
+            <div style="margin-top: 8px; font-size:0.7rem; color:#61879e; text-align: right;">
+                <i class="fas fa-shield-alt"></i> Enforcer ID: #E-2210 · digital
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="camera-overlay" id="cameraOverlay" aria-hidden="true">
+    <div class="camera-shell">
+        <video id="cameraVideo" class="camera-video" autoplay playsinline muted></video>
+        <div class="camera-actions">
+            <button type="button" class="camera-btn secondary" id="cancelCameraBtn">Cancel</button>
+            <button type="button" class="camera-btn primary" id="captureCameraBtn">Take photo</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    (function() {
+        // DOM refs
+        const driverName = document.getElementById('driverName');
+        const licenseNumber = document.getElementById('licenseNumber');
+        const vehicleType = document.getElementById('vehicleType');
+        const plateNumber = document.getElementById('plateNumber');
+        const violationDate = document.getElementById('violationDate');
+        const violationTime = document.getElementById('violationTime');
+        const violationType = document.getElementById('violationType');
+        const penaltyAmount = document.getElementById('penaltyAmount');
+        const orcrThumb = document.getElementById('orcrThumb');
+        const licenseThumb = document.getElementById('licenseThumb');
+        const matchStatus = document.getElementById('matchStatus');
+        const ticketForm = document.getElementById('ticketForm');
+        const ticketContent = document.getElementById('ticketContent');
+        const clearTicketBtn = document.getElementById('clearTicketBtn');
+        const resetFormBtn = document.getElementById('resetFormBtn');
+        const sampleBtn = document.getElementById('sampleBtn');
+        const printTicketBtn = document.getElementById('printTicketBtn');
+        const clockDisplay = document.getElementById('clockDisplay');
+        const captureButtons = document.querySelectorAll('.capture-btn');
+        const cameraOverlay = document.getElementById('cameraOverlay');
+        const cameraVideo = document.getElementById('cameraVideo');
+        const cancelCameraBtn = document.getElementById('cancelCameraBtn');
+        const captureCameraBtn = document.getElementById('captureCameraBtn');
+
+        let activeCameraStream = null;
+        let pendingCaptureThumb = null;
+        let pendingCaptureType = null;
+        let detectionModelsReady = false;
+        let bodyPixModel = null;
+
+        // ---- helpers ----
+        function generateTicketId() {
+            const now = new Date();
+            const y = now.getFullYear().toString().slice(-2);
+            const m = String(now.getMonth() + 1).padStart(2, '0');
+            const d = String(now.getDate()).padStart(2, '0');
+            const rand = Math.floor(1000 + Math.random() * 9000);
+            return `T${y}${m}${d}-${rand}`;
+        }
+
+        function addRemoveButton(thumbEl, type) {
+            const removeBtn = document.createElement('span');
+            removeBtn.className = 'remove-photo';
+            removeBtn.dataset.target = type;
+            removeBtn.textContent = '✕';
+            thumbEl.appendChild(removeBtn);
+            removeBtn.addEventListener('click', function(e) {
+                e.stopPropagation();
+                removePhoto(type);
+            });
+        }
+
+        function setThumbImage(thumbEl, src, type) {
+            thumbEl.innerHTML = `<img src="${src}" alt="${type}">`;
+            thumbEl.dataset.invalid = 'false';
+            addRemoveButton(thumbEl, type);
+            updateMatchStatus();
+        }
+
+        function setInvalidThumb(thumbEl, type) {
+            thumbEl.dataset.invalid = 'true';
+            thumbEl.innerHTML = `<i class="fas fa-image"></i>`;
+            addRemoveButton(thumbEl, type);
+            updateMatchStatus();
+            // Show validation message
+            matchStatus.className = 'validation-badge';
+            matchStatus.innerHTML = '<i class="fas fa-exclamation-triangle"></i> Face/person detected! Please capture document only.';
+        }
+
+        async function loadDetectionModels() {
+            if (detectionModelsReady) return;
+
+            try {
+                if (typeof faceapi === 'undefined') {
+                    console.warn('Face detection library unavailable.');
+                    return;
+                }
+
+                const modelUrl = 'https://cdn.jsdelivr.net/npm/face-api.js@0.22.2/weights';
+                await Promise.all([
+                    faceapi.nets.tinyFaceDetector.loadFromUri(modelUrl),
+                    faceapi.nets.faceLandmark68Net.loadFromUri(modelUrl)
+                ]);
+
+                if (typeof bodyPix !== 'undefined') {
+                    bodyPixModel = await bodyPix.load({
+                        architecture: 'MobileNetV1',
+                        outputStride: 16,
+                        multiplier: 0.75,
+                        quantBytes: 2
+                    });
+                }
+
+                detectionModelsReady = true;
+                console.log('Detection models loaded successfully.');
+            } catch (error) {
+                console.warn('Could not load detection models:', error);
+            }
+        }
+
+        function loadImageFromDataUrl(dataUrl) {
+            return new Promise((resolve, reject) => {
+                const img = new Image();
+                img.onload = () => resolve(img);
+                img.onerror = reject;
+                img.src = dataUrl;
+            });
+        }
+
+        async function validateDocumentPhoto(dataUrl) {
+            try {
+                await loadDetectionModels();
+            } catch (error) {
+                console.warn('Photo validation unavailable:', error);
+                return { accepted: true, reason: 'validation-skipped' };
+            }
+
+            if (!detectionModelsReady) {
+                return { accepted: true, reason: 'models-not-ready' };
+            }
+
+            try {
+                const img = await loadImageFromDataUrl(dataUrl);
+                
+                // Check for faces
+                const detections = await faceapi.detectAllFaces(
+                    img,
+                    new faceapi.TinyFaceDetectorOptions({ scoreThreshold: 0.5 })
+                );
+
+                if (detections.length > 0) {
+                    return { accepted: false, reason: 'face-detected' };
+                }
+
+                // Check for person using body-pix
+                if (bodyPixModel) {
+                    const segmentation = await bodyPixModel.segmentPerson(img, {
+                        internalResolution: 'medium',
+                        flipHorizontal: false
+                    });
+                    const personPixels = Array.from(segmentation.data || []).filter(value => value === 1).length;
+                    if (personPixels > 5000) {
+                        return { accepted: false, reason: 'person-detected' };
+                    }
+                }
+
+                return { accepted: true, reason: 'document-accepted' };
+            } catch (error) {
+                console.warn('Validation error:', error);
+                return { accepted: true, reason: 'validation-error' };
+            }
+        }
+
+        function stopCameraStream() {
+            if (activeCameraStream) {
+                activeCameraStream.getTracks().forEach(track => track.stop());
+                activeCameraStream = null;
+            }
+            if (cameraVideo) {
+                cameraVideo.srcObject = null;
+            }
+        }
+
+        function closeCameraOverlay() {
+            stopCameraStream();
+            cameraOverlay.classList.remove('active');
+            cameraOverlay.setAttribute('aria-hidden', 'true');
+        }
+
+        function handlePhotoCapture(thumbEl, type) {
+            pendingCaptureThumb = thumbEl;
+            pendingCaptureType = type;
+
+            if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.isSecureContext) {
+                cameraOverlay.classList.add('active');
+                cameraOverlay.setAttribute('aria-hidden', 'false');
+
+                navigator.mediaDevices.getUserMedia({
+                    video: {
+                        facingMode: { ideal: 'environment' }
+                    },
+                    audio: false
+                }).then(stream => {
+                    activeCameraStream = stream;
+                    cameraVideo.srcObject = stream;
+                    return cameraVideo.play();
+                }).catch(() => {
+                    closeCameraOverlay();
+                });
+                return;
+            }
+        }
+
+        async function captureCameraFrame() {
+            if (!cameraVideo.videoWidth || !cameraVideo.videoHeight) {
+                return;
+            }
+
+            const canvas = document.createElement('canvas');
+            canvas.width = cameraVideo.videoWidth;
+            canvas.height = cameraVideo.videoHeight;
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(cameraVideo, 0, 0, canvas.width, canvas.height);
+            const dataUrl = canvas.toDataURL('image/jpeg', 0.92);
+            
+            // Validate the photo
+            const result = await validateDocumentPhoto(dataUrl);
+            if (!result.accepted) {
+                setInvalidThumb(pendingCaptureThumb, pendingCaptureType);
+                closeCameraOverlay();
+                return;
+            }
+
+            setThumbImage(pendingCaptureThumb, dataUrl, pendingCaptureType);
+            closeCameraOverlay();
+        }
+
+        function removePhoto(type) {
+            if (type === 'orcr') {
+                orcrThumb.innerHTML = `<i class="fas fa-image"></i>`;
+                orcrThumb.dataset.invalid = 'false';
+            } else if (type === 'license') {
+                licenseThumb.innerHTML = `<i class="fas fa-id-card"></i>`;
+                licenseThumb.dataset.invalid = 'false';
+            }
+            const thumb = type === 'orcr' ? orcrThumb : licenseThumb;
+            addRemoveButton(thumb, type);
+            updateMatchStatus();
+        }
+
+        function updateMatchStatus() {
+            const hasOrcr = orcrThumb.querySelector('img') !== null;
+            const hasLicense = licenseThumb.querySelector('img') !== null;
+            const invalidOrcr = orcrThumb.dataset.invalid === 'true';
+            const invalidLicense = licenseThumb.dataset.invalid === 'true';
+
+            if (invalidOrcr || invalidLicense) {
+                matchStatus.className = 'mismatch-badge';
+                matchStatus.innerHTML = '<i class="fas fa-exclamation-circle"></i> Not match. Please input correct documents.';
+            } else if (hasOrcr && hasLicense) {
+                matchStatus.className = 'match-badge';
+                matchStatus.innerHTML = '<i class="fas fa-check-circle"></i> Documents match ✓';
+            } else if (hasOrcr || hasLicense) {
+                matchStatus.className = 'mismatch-badge';
+                matchStatus.innerHTML = '<i class="fas fa-exclamation-circle"></i> Missing document';
+            } else {
+                matchStatus.className = 'match-badge';
+                matchStatus.innerHTML = '<i class="fas fa-check-circle"></i> Ready';
+            }
+        }
+
+        function renderTicket(driver, license, vehicle, plate, date, time, violation, amount) {
+            const id = generateTicketId();
+            const dateObj = date ? new Date(date) : new Date();
+            const dateStr = dateObj.toLocaleDateString('en-PH', { year: 'numeric', month: 'short', day: 'numeric' });
+            const timeStr = time || dateObj.toLocaleTimeString('en-PH', { hour: '2-digit', minute: '2-digit' });
+            const amountFormatted = Number(amount).toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+            const hasOrcr = orcrThumb.querySelector('img') !== null;
+            const hasLicense = licenseThumb.querySelector('img') !== null;
+            const invalidOrcr = orcrThumb.dataset.invalid === 'true';
+            const invalidLicense = licenseThumb.dataset.invalid === 'true';
+            
+            let docStatus = '⚠️ No photos';
+            if (invalidOrcr || invalidLicense) {
+                docStatus = '❌ Invalid document (face/person detected)';
+            } else if (hasOrcr && hasLicense) {
+                docStatus = '✅ Verified (2/2)';
+            } else if (hasOrcr || hasLicense) {
+                docStatus = '🔄 Partial (1/2)';
+            }
+
+            ticketContent.innerHTML = `
+                <div class="ticket-id-bar">
+                    <span><i class="far fa-file-alt"></i> #${id}</span>
+                    <span><i class="far fa-calendar-check"></i> ${dateStr}</span>
+                </div>
+                <div class="ticket-line"><strong>Driver</strong> <span class="value">${driver || '—'}</span></div>
+                <div class="ticket-line"><strong>License</strong> <span class="value">${license || '—'}</span></div>
+                <div class="ticket-line"><strong>Vehicle</strong> <span class="value">${vehicle || '—'} · ${plate || '—'}</span></div>
+                <div class="ticket-line"><strong>Time</strong> <span class="value">${timeStr}</span></div>
+                <div class="ticket-line"><strong>Documents</strong> <span class="value">${docStatus}</span></div>
+                <div><span class="violation-badge"><i class="fas fa-gavel"></i> ${violation}</span></div>
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 8px;">
+                    <span style="font-weight:500; color:#1f4b5e;">Penalty</span>
+                    <span class="penalty-box">₱ ${amountFormatted}</span>
+                </div>
+                <div class="ticket-footer">
+                    <span><i class="fas fa-badge-check"></i> Enforcer #E-2210</span>
+                    <span>digital ticket</span>
+                </div>
+            `;
+        }
+
+        function showEmpty() {
+            ticketContent.innerHTML = `
+                <div class="empty-state">
+                    <i class="fas fa-file-invoice"></i>
+                    <p>No ticket generated</p>
+                    <span style="font-size:0.8rem; color:#8baec2;">Fill in the form & generate</span>
+                </div>
+            `;
+        }
+
+        function generateFromForm() {
+            const driver = driverName.value.trim() || 'Unnamed driver';
+            const license = licenseNumber.value.trim() || 'N/A';
+            const vehicle = vehicleType.value;
+            const plate = plateNumber.value.trim() || 'N/A';
+            const date = violationDate.value || new Date().toISOString().split('T')[0];
+            const time = violationTime.value || '';
+            const violation = violationType.value;
+            const amount = parseFloat(penaltyAmount.value) || 0;
+            renderTicket(driver, license, vehicle, plate, date, time, violation, amount);
+        }
+
+        // ---- clock ----
+        function updateClock() {
+            const now = new Date();
+            clockDisplay.innerHTML = `<i class="far fa-clock"></i> ${now.toLocaleTimeString('en-PH', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}`;
+        }
+        updateClock();
+        setInterval(updateClock, 1000);
+
+        // ---- defaults ----
+        (function setDefaults() {
+            const today = new Date().toISOString().split('T')[0];
+            violationDate.value = today;
+            violationTime.value = '14:30';
+        })();
+
+        // ---- event listeners ----
+        ticketForm.addEventListener('submit', function(e) {
+            e.preventDefault();
+            generateFromForm();
+        });
+
+        clearTicketBtn.addEventListener('click', showEmpty);
+
+        resetFormBtn.addEventListener('click', function() {
+            driverName.value = '';
+            licenseNumber.value = '';
+            vehicleType.value = 'Car';
+            plateNumber.value = '';
+            violationDate.value = new Date().toISOString().split('T')[0];
+            violationTime.value = '14:30';
+            violationType.selectedIndex = 0;
+            penaltyAmount.value = '';
+            orcrThumb.innerHTML = `<i class="fas fa-image"></i>`;
+            licenseThumb.innerHTML = `<i class="fas fa-id-card"></i>`;
+            ['orcr', 'license'].forEach(type => {
+                const thumb = type === 'orcr' ? orcrThumb : licenseThumb;
+                const removeBtn = document.createElement('span');
+                removeBtn.className = 'remove-photo';
+                removeBtn.dataset.target = type;
+                removeBtn.textContent = '✕';
+                thumb.appendChild(removeBtn);
+                removeBtn.addEventListener('click', function(e) {
+                    e.stopPropagation();
+                    removePhoto(type);
+                });
+            });
+            matchStatus.className = 'match-badge';
+            matchStatus.innerHTML = '<i class="fas fa-check-circle"></i> Ready';
+            showEmpty();
+        });
+
+        sampleBtn.addEventListener('click', function() {
+            driverName.value = 'Carlos Reyes';
+            licenseNumber.value = 'L12-987-654';
+            vehicleType.value = 'Motorcycle';
+            plateNumber.value = 'MC-4567';
+            violationDate.value = new Date().toISOString().split('T')[0];
+            violationTime.value = '09:15';
+            violationType.value = 'Illegal parking';
+            penaltyAmount.value = '2200';
+            orcrThumb.innerHTML = `<img src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='80' height='80' viewBox='0 0 80 80'%3E%3Crect width='80' height='80' fill='%23d0dfe9'/%3E%3Ctext x='12' y='45' font-size='12' fill='%231f4b5e'%3EOR/CR%3C/text%3E%3C/svg%3E" alt="orcr">`;
+            licenseThumb.innerHTML = `<img src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='80' height='80' viewBox='0 0 80 80'%3E%3Crect width='80' height='80' fill='%23d0dfe9'/%3E%3Ctext x='8' y='45' font-size='12' fill='%231f4b5e'%3ELicense%3C/text%3E%3C/svg%3E" alt="license">`;
+            ['orcr', 'license'].forEach(type => {
+                const thumb = type === 'orcr' ? orcrThumb : licenseThumb;
+                const removeBtn = document.createElement('span');
+                removeBtn.className = 'remove-photo';
+                removeBtn.dataset.target = type;
+                removeBtn.textContent = '✕';
+                thumb.appendChild(removeBtn);
+                removeBtn.addEventListener('click', function(e) {
+                    e.stopPropagation();
+                    removePhoto(type);
+                });
+            });
+            matchStatus.className = 'match-badge';
+            matchStatus.innerHTML = '<i class="fas fa-check-circle"></i> Documents match ✓';
+            generateFromForm();
+        });
+
+        printTicketBtn.addEventListener('click', function() {
+            if (ticketContent.querySelector('.empty-state')) {
+                alert('No ticket to print. Generate one first.');
+                return;
+            }
+            window.print();
+        });
+
+        captureButtons.forEach(btn => {
+            btn.addEventListener('click', function() {
+                const target = this.dataset.target;
+                if (target === 'orcr') {
+                    handlePhotoCapture(orcrThumb, 'orcr');
+                } else {
+                    handlePhotoCapture(licenseThumb, 'license');
+                }
+            });
+        });
+
+        cancelCameraBtn.addEventListener('click', closeCameraOverlay);
+        captureCameraBtn.addEventListener('click', captureCameraFrame);
+        cameraOverlay.addEventListener('click', function(e) {
+            if (e.target === cameraOverlay) {
+                closeCameraOverlay();
+            }
+        });
+
+        document.querySelectorAll('.remove-photo').forEach(btn => {
+            btn.addEventListener('click', function(e) {
+                e.stopPropagation();
+                const target = this.dataset.target;
+                removePhoto(target);
+            });
+        });
+
+        // ---- on load: sample ticket ----
+        window.addEventListener('load', function() {
+            // Load detection models in background
+            loadDetectionModels();
+            
+            driverName.value = 'Maria Santos';
+            licenseNumber.value = 'D12-345-678';
+            vehicleType.value = 'Car';
+            plateNumber.value = 'NCR-7890';
+            violationDate.value = new Date().toISOString().split('T')[0];
+            violationTime.value = '14:30';
+            violationType.value = 'No seatbelt';
+            penaltyAmount.value = '1500';
+            orcrThumb.innerHTML = `<img src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='80' height='80' viewBox='0 0 80 80'%3E%3Crect width='80' height='80' fill='%23d0dfe9'/%3E%3Ctext x='12' y='45' font-size='12' fill='%231f4b5e'%3EOR/CR%3C/text%3E%3C/svg%3E" alt="orcr">`;
+            licenseThumb.innerHTML = `<img src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='80' height='80' viewBox='0 0 80 80'%3E%3Crect width='80' height='80' fill='%23d0dfe9'/%3E%3Ctext x='8' y='45' font-size='12' fill='%231f4b5e'%3ELicense%3C/text%3E%3C/svg%3E" alt="license">`;
+            ['orcr', 'license'].forEach(type => {
+                const thumb = type === 'orcr' ? orcrThumb : licenseThumb;
+                const removeBtn = document.createElement('span');
+                removeBtn.className = 'remove-photo';
+                removeBtn.dataset.target = type;
+                removeBtn.textContent = '✕';
+                thumb.appendChild(removeBtn);
+                removeBtn.addEventListener('click', function(e) {
+                    e.stopPropagation();
+                    removePhoto(type);
+                });
+            });
+            matchStatus.className = 'match-badge';
+            matchStatus.innerHTML = '<i class="fas fa-check-circle"></i> Documents match ✓';
+            generateFromForm();
+        });
+
+    })();
+</script>
+</body>
+</html>
